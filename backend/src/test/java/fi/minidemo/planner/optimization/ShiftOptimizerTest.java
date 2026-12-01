@@ -15,7 +15,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/** Yksikkötestit optimoinnin ehdotuksen muodostukselle ja pakollisille säännöille. */
 class ShiftOptimizerTest {
+    /** Optimointi luo ehdotusvuoroja ja jättää mahdottomat tarpeet näkyviin. */
     @Test
     void createsValidProposalAndShowsUnfilledNeed() {
         ShiftOptimizer optimizer = new ShiftOptimizer(
@@ -32,6 +34,36 @@ class ShiftOptimizerTest {
         }
     }
 
+    /** Raportoi jokaisen puuttuvan henkilöstöpaikan useammassa kohteessa erikseen. */
+    @Test
+    void reportsEveryUnfilledPositionAcrossMultipleSites() {
+        InMemoryEmployeeRepository employeeRepository = new InMemoryEmployeeRepository();
+        InMemorySiteRepository siteRepository = new InMemorySiteRepository();
+        LocalDate date = LocalDate.of(2026, 12, 7);
+        siteRepository.add(new Site("unfillable-1", "Testikohde 1", "Testi", "Testiosoite",
+                date, LocalTime.of(7, 0), LocalTime.of(8, 0), 60, 2,
+                List.of("Olematon osaaminen"), ""));
+        siteRepository.add(new Site("unfillable-2", "Testikohde 2", "Testi", "Testiosoite",
+                date, LocalTime.of(8, 0), LocalTime.of(9, 0), 60, 3,
+                List.of("Toinen olematon osaaminen"), ""));
+        ShiftOptimizer optimizer = new ShiftOptimizer(employeeRepository, siteRepository);
+
+        OptimizationResult result = optimizer.optimize();
+
+        List<PlanIssue> firstSiteIssues = result.issues().stream()
+                .filter(issue -> "unfillable-1".equals(issue.siteId()))
+                .toList();
+        List<PlanIssue> secondSiteIssues = result.issues().stream()
+                .filter(issue -> "unfillable-2".equals(issue.siteId()))
+                .toList();
+        assertEquals(2, firstSiteIssues.size());
+        assertEquals(3, secondSiteIssues.size());
+        assertTrue(firstSiteIssues.stream().anyMatch(issue -> issue.description().contains("1/2")));
+        assertTrue(firstSiteIssues.stream().anyMatch(issue -> issue.description().contains("2/2")));
+        assertTrue(secondSiteIssues.stream().anyMatch(issue -> issue.description().contains("3/3")));
+    }
+
+    /** Estemerkintä estää manuaalisesti lisättävän vuoron. */
     @Test
     void blockedEmployeeIsRejectedByManualValidation() {
         Employee employee = new Employee("test-1", "Testi", "Henkilö",
@@ -52,6 +84,7 @@ class ShiftOptimizerTest {
         assertTrue(issues.stream().anyMatch(i -> i.code().equals("BLOCKED")));
     }
 
+    /** Työntekijältä puuttuva kohteen osaaminen tuottaa validointivirheen. */
     @Test
     void skillMismatchIsRejected() {
         Employee employee = new Employee("test-2", "Taidoton", "Työntekijä",
@@ -71,6 +104,7 @@ class ShiftOptimizerTest {
                 .anyMatch(i -> i.code().equals("SKILL_MISSING")));
     }
 
+    /** Vapaapäivätoive on pehmeä toive, ei työvuoron estävä sääntö. */
     @Test
     void dayOffPreferenceIsNotUsedAsABlockingConstraint() {
         Employee employee = new Employee("test-3", "Vapaa", "Henkilö",

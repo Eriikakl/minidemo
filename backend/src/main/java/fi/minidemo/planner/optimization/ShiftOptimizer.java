@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/** Valitsee vuoroihin työntekijöitä kohde kerrallaan; ei etsi koko viikon globaalia optimia. */
 @Service
 public class ShiftOptimizer {
     private final InMemoryEmployeeRepository employees;
@@ -28,6 +29,10 @@ public class ShiftOptimizer {
         this.sites = sites;
     }
 
+    /**
+     * Käsittelee kohteet yksi kerrallaan ja valitsee kuhunkin sopivat työntekijät.
+     * Pakolliset ehdot pudottavat ehdokkaan pois; toivepisteet vaikuttavat vain valintajärjestykseen.
+     */
     public OptimizationResult optimize() {
         List<Shift> proposed = new ArrayList<>();
         List<PlanIssue> issues = new ArrayList<>();
@@ -48,6 +53,7 @@ public class ShiftOptimizer {
 
         for (Site site : sites.findAll()) {
             int assigned = 0;
+            // Toiveet ratkaisevat tasatilanteet, ja tuntimäärä jakaa työtä tasaisemmin.
             List<Employee> candidates = employees.findAll().stream()
                     .sorted((left, right) -> {
                         int preferenceComparison = Integer.compare(
@@ -61,6 +67,7 @@ public class ShiftOptimizer {
                     .toList();
             for (Employee employee : candidates) {
                 if (assigned >= site.requiredEmployees()) break;
+                // Jokainen ehto on pakollinen: epäkelpoa työntekijää ei kokeilla vuoron luontiin.
                 if (!employee.availabilityConfirmed()) continue;
                 if (!employee.skills().containsAll(site.requiredSkills())) continue;
                 if (isBlocked(employee, site)) continue;
@@ -81,13 +88,16 @@ public class ShiftOptimizer {
                 }
             }
             if (assigned < site.requiredEmployees()) {
-                int missing = site.requiredEmployees() - assigned;
                 String reason = findMissingReason(site);
-                issues.add(new PlanIssue("UNFILLED_SHIFT", "ERROR",
-                        "Vuoroa ei täytetty", missing + " työntekijää puuttuu kohteeseen "
-                                + site.name() + " " + site.date() + " " + site.startTime()
-                                + "–" + site.endTime() + ". " + reason,
-                        site.id(), null, site.date(), site.startTime(), site.endTime()));
+                // Luo oma ilmoitus jokaista täyttämätöntä henkilöstöpaikkaa kohti.
+                for (int position = assigned + 1; position <= site.requiredEmployees(); position++) {
+                    issues.add(new PlanIssue("UNFILLED_SHIFT", "ERROR",
+                            "Vuoroa ei täytetty", "Henkilöstöpaikka " + position + "/"
+                                    + site.requiredEmployees() + " kohteessa " + site.name() + " "
+                                    + site.date() + " " + site.startTime() + "–" + site.endTime()
+                                    + " jäi täyttämättä. " + reason,
+                            site.id(), null, site.date(), site.startTime(), site.endTime()));
+                }
             }
         }
         boolean complete = issues.stream().noneMatch(i -> i.code().equals("UNFILLED_SHIFT"));
@@ -97,11 +107,13 @@ public class ShiftOptimizer {
                         : "Osittainen työvuoroehdotus muodostettiin. Täyttämättömät vuorot näkyvät alla.");
     }
 
+    /** Palauttaa true, jos työntekijälle on merkitty kyseiselle päivälle estävä poissaolo. */
     private boolean isBlocked(Employee employee, Site site) {
         return employee.availabilities().stream()
                 .anyMatch(a -> a.date().equals(site.date()) && a.blocked());
     }
 
+    /** Tarkistaa, että koko kohteen työaika mahtuu yhteen työntekijän saatavuusikkunaan. */
     private boolean fitsAvailability(Employee employee, Site site) {
         return employee.availabilities().stream().anyMatch(a ->
                 a.date().equals(site.date()) && !a.blocked()
@@ -109,6 +121,7 @@ public class ShiftOptimizer {
                         && !site.endTime().isAfter(a.endTime()));
     }
 
+    /** Estää saman työntekijän päällekkäiset saman päivän vuorot jo ehdotusta rakennettaessa. */
     private boolean wouldOverlap(List<Shift> shifts, Employee employee, Site site) {
         return shifts.stream().filter(s -> s.employeeId().equals(employee.id()))
                 .anyMatch(s -> s.date().equals(site.date())
@@ -116,11 +129,16 @@ public class ShiftOptimizer {
                         && s.startTime().isBefore(site.endTime()));
     }
 
+    /** Selvittää, onko työntekijällä samalle päivälle työpäivä- tai vuorotoive. */
     private boolean hasMatchingPreference(Employee employee, Site site) {
         return employee.preferences().stream().anyMatch(p ->
                 p.date().equals(site.date()) && ("DAY".equals(p.kind()) || "SHIFT".equals(p.kind())));
     }
 
+    /**
+     * Laskee valintajärjestykseen vaikuttavat pehmeät pisteet.
+     * Vapaapäivätoive laskee pisteitä, mutta ei estä sijoittamista.
+     */
     private int preferenceScore(Employee employee, Site site) {
         int score = 0;
         for (Preference preference : employee.preferences()) {
@@ -138,6 +156,7 @@ public class ShiftOptimizer {
         return score;
     }
 
+    /** Päättelee ensimmäisen selittävän syyn, miksi kohteen tarve jäi osittain täyttymättä. */
     private String findMissingReason(Site site) {
         long skillMatches = employees.findAll().stream()
                 .filter(e -> e.availabilityConfirmed())
@@ -153,6 +172,10 @@ public class ShiftOptimizer {
         return "Työaika-, päällekkäisyys- tai henkilöstörajoitus.";
     }
 
+    /**
+     * Tarkistaa yksittäisen vuoron osaamisen, esteen, saatavuuden ja päivittäisen tuntirajan.
+     * Päällekkäisyydet tarkistetaan palvelukerroksessa, joka näkee muut tallennetut vuorot.
+     */
     public List<PlanIssue> validateShift(Shift shift) {
         List<PlanIssue> issues = new ArrayList<>();
         Employee employee = employees.findById(shift.employeeId()).orElse(null);
@@ -188,6 +211,7 @@ public class ShiftOptimizer {
         return issues;
     }
 
+    /** Tarkistaa, leikkaako vuoro saman päivän estävän saatavuusmerkinnän kanssa. */
     private boolean isBlockedEmployee(Employee employee, Shift shift) {
         return employee.availabilities().stream().anyMatch(a ->
                 a.date().equals(shift.date()) && a.blocked()
@@ -195,6 +219,7 @@ public class ShiftOptimizer {
                         && a.startTime().isBefore(shift.endTime()));
     }
 
+    /** Vaatii yhden vahvistetun saatavuusikkunan kattamaan koko vuoron. */
     private boolean isInAvailability(Employee employee, Shift shift) {
         return employee.availabilities().stream().anyMatch(a ->
                 a.date().equals(shift.date()) && !a.blocked()

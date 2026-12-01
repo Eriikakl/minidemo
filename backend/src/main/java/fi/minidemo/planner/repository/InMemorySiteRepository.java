@@ -10,10 +10,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Muistissa oleva kohdevarasto ja sovelluksen demokohteet. */
 @Repository
 public class InMemorySiteRepository {
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
 
+    /** Alustaa kohteet ja niiden viikoittaiset henkilöstötarpeet demojaksolle. */
     public InMemorySiteRepository() {
         LocalDate monday = LocalDate.of(2026, 12, 7);
         add(new Site("site-1", "Pohjoistalo", "Nordic Oy", "Kauppakatu 12, Helsinki",
@@ -21,7 +23,7 @@ public class InMemorySiteRepository {
                 List.of("Lattiat"), "Tyhjennä roskat, pese lattiat ja tarkista avainkaappi."));
         add(new Site("site-2", "Merenkatu 8", "Meri Invest", "Merenkatu 8, Helsinki",
                 monday.plusDays(1), LocalTime.of(8, 0), LocalTime.of(13, 0), 300, 2,
-                List.of("Raskaansiivous"), "Käytä märkätilan suojavarusteita."));
+                List.of("Teollisuussiivous"), "Käytä märkätilan suojavarusteita."));
         add(new Site("site-3", "Kivitalo toimisto", "Kivi Consulting", "Kivitie 4, Espoo",
                 monday.plusDays(2), LocalTime.of(6, 30), LocalTime.of(10, 30), 240, 2,
                 List.of("Toimistosiivous"), "Siivoa neukkari viimeisenä."));
@@ -33,8 +35,15 @@ public class InMemorySiteRepository {
                 List.of("Saniteettitilat"), "Tarkista puhdistusaineiden käyttöohjeet."));
     }
 
+    /** Palauttaa kopion kohdelistasta. */
     public List<Site> findAll() { return List.copyOf(sites.values()); }
+
+    /** Hakee kohteen tunnisteella. */
     public Optional<Site> findById(String id) { return Optional.ofNullable(sites.get(id)); }
+
+    /** Lisää tai korvaa kohteen tunnisteen perusteella. */
     public void save(Site site) { sites.put(site.id(), site); }
+
+    /** Lisää kohteen demodatan alustuksessa. */
     public void add(Site site) { sites.put(site.id(), site); }
 }

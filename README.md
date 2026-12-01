@@ -1,273 +1,153 @@
 # Siivousyrityksen työvuorosuunnittelu
 
-MVP-verkkosovellus siivousyrityksen sisäiseen työvuorosuunnitteluun. Sovellus auttaa esihenkilöä yhdistämään työntekijöiden saatavuuden, poissaolot, osaamisen ja työtoiveet siivouskohteiden henkilöstötarpeisiin.
+Tämä demo näyttää, miten siivousyrityksen esihenkilö voi koota työvuorosuunnitelman työntekijöiden saatavuuksista, osaamisesta ja toiveista. Sovellus muodostaa ehdotuksen, kertoo näkyvästi jos kaikkia vuoroja ei saada täytettyä ja antaa esihenkilön tarkistaa suunnitelman ennen julkaisua.
 
-## Ratkaistava ongelma
+## Ongelma, jota ratkaistaan
 
-Työvuorosuunnittelussa esihenkilön on käsiteltävä samanaikaisesti:
+Työvuorojen suunnittelu vaatii usean asian yhteensovittamista: 
+- kuka on käytettävissä minäkin päivänä, 
+- kenellä on kohteessa tarvittava osaaminen, 
+- milloin työ tehdään ja montako työntekijää tarvitaan.
 
-- työntekijöiden saatavuusajat ja esteet;
-- työ- ja vapaapäivätoiveet;
-- aamuvuoro-, iltavuoro- ja kohdekohtaiset toiveet;
-- siivouskohteiden kellonajat, kestot ja osaamisvaatimukset;
-- työaika- ja lepoaikarajat;
-- päällekkäiset työvuorot;
-- työntekijöiden työaikojen tasainen jakautuminen;
-- täyttämättä jäävät vuorotarpeet;
-- julkaistujen työvuorojen tarkistus ja muokkaus.
+Lisäksi pitää huomata:
+- poissaolot, 
+- päällekkäisyydet ja 
+- työaikarajat. 
 
-Sovelluksen päätarkoitus on muodostaa kelvollinen ehdotus, näyttää puutteet selvästi ja sallia esihenkilön tarkistaa sekä muokata ehdotuksen ennen julkaisua.
+Kun tiedot ovat erillään, suunnitelman kokoaminen ja puutteiden huomaaminen vievät esihenkilöltä aikaa.
 
-## Päätyökulku
+Demo kokoaa nämä lähtötiedot yhteen ja ehdottaa niihin perustuvia vuoroja. Se ei tee päätöstä esihenkilön puolesta, vaan ehdotus voidaan tarkistaa ja muokata.
 
-1. **Työntekijä ilmoittaa tiedot**
-   - Valitsee saatavilla olevat ajat ja poissaolo-/este-päivät.
-   - Ilmoittaa haluamansa työpäivät ja vapaapäivätoiveet.
-   - Ilmoittaa aamuvuoro- tai iltavuorotoiveen.
-   - Saa vahvistuksen tiedon vastaanottamisesta.
+## Esimerkkityönkulku
 
-2. **Esihenkilö määrittää lähtötiedot**
-   - Tarkistaa työntekijöiden saatavuudet.
-   - Määrittää kohteiden päivät, aloitus- ja lopetusajat sekä tarvittavan henkilöstömäärän.
-   - Näkee puuttuvat saatavuustiedot.
+1. Avaa esihenkilönäkymä ja tarkista työntekijöiden saatavuudet sekä siivouskohteiden tarpeet.
+2. Muuta tarvittaessa kohteen päivää, kellonaikaa tai tarvittavien työntekijöiden määrää.
+3. Valitse **Muodosta työvuoroehdotus**. Sovellus sijoittaa työntekijöitä kohteisiin osaamisen, saatavuuden ja työaikarajojen perusteella.
+4. Tarkista ehdotus. Puuttuvat henkilöstöpaikat näytetään erikseen kohteittain. Esimerkkidatassa esimerkiksi Sairaalatorni tarvitsee kolme saniteettitilojen osaajaa, mutta sopivia työntekijöitä on vähemmän.
+5. Kokeile poikkeustilannetta vaihtamalla vuoroon työntekijä, jonka osaaminen ei vastaa kohdetta, tai muokkaamalla aikaa saatavuuden ulkopuolelle. Sovellus estää virheellisen muutoksen tallentamisen ja näyttää syyn.
+6. Tarkista puutteet ja vuorot ennen **Hyväksy suunnitelma** -toimintoa ja julkaise sitten vuorot.
+7. Vaihda työntekijänäkymään, valitse henkilö ja tarkista hänelle julkaistut vuorot.
 
-3. **Sovellus muodostaa ehdotuksen**
-   - Tarkistaa osaamisen, esteet, saatavuusajat, päällekkäisyydet ja perus työaikarajat.
-   - Huomioi työntekijöiden toiveita soft constraint -pisteytyksenä.
-   - Luo mahdollisimman tasaisen työvuoroehdotuksen.
-   - Jättää kohteeseen täyttämättömät vuorot näkyviin.
+Optimointi raportoi jokaisen täyttämättä jääneen työntekijäpaikan omana ilmoituksenaan. Esimerkkidatassa Elinan saatavuutta ei ole vahvistettu: se näkyy varoituksena, eikä häntä käytetä automaattisesti ehdotuksessa.
 
-4. **Esihenkilö tarkistaa ehdotuksen**
-   - Näkee työntekijän, kohteen, päivän, alkamisen, lopetuksen ja tunnit.
-   - Muuttaa työntekijää, vuoroaikaa tai poistaa vuoron.
-   - Näkee työntekijän toiveet vuoron vieressä.
-   - Näkee täyttämättömät tarveet, rajoitukset ja ristiriidat.
-   - Saa virheestä välittömän valintaikkunan.
+**Huomio:** hyväksyntä tarkistaa olemassa olevien vuorojen kelvollisuuden, mutta ei estä hyväksymästä suunnitelmaa, jossa on yhä täyttämättömiä henkilöstöpaikkoja. Esihenkilön pitää siis lukea optimoinnin ilmoitukset ennen hyväksyntää ja julkaisua.
 
-5. **Esihenkilö hyväksyy ja julkaisee**
-   - Hyväksyy vasta, kun muuttokset läpäisevät validoinnin.
-   - Julkaisee työntekijöille näkyvät työvuorot erillisellä toiminnolla.
+## Kuvitteelliset esimerkkitiedot
 
-6. **Työntekijä tarkistaa työvuoronsa**
-   - Näkee mobiilissa tulevat, julkaistut työvuorot.
-   - Näkee kohteen nimen, osoitteen, aloitus- ja lopetusajan sekä työohjeet.
+Kaikki sovelluksen työntekijä-, asiakas- ja kohdetiedot ovat demoa varten keksittyjä. Niitä ei pidä tulkita oikean yrityksen tai oikeiden henkilöiden tiedoiksi.
 
-## Demo: toimiva päätyökulku
+Backend luo käynnistyessään kahdeksan työntekijää ja viisi siivouskohdetta viikolle 7.–13. joulukuuta 2026. Esimerkkitiedoissa on erilaisia osaamisia, kuten lattia- ja toimistosiivous, teollisuussiivous, lasipinnat ja saniteettitilat. Mukana on vahvistettuja ja vahvistamattomia saatavuuksia, poissaoloja, työpäivä- ja vuorotoiveita sekä erisuuruisia viikko- ja päiväkohtaisia tuntirajoja.
 
-1. Käynnistä backend ja frontend.
-2. Avaa esihenkilönäkymä ja tarkista työntekijöiden saatavuudet.
-3. Avaa siivouskohteiden tarpeet ja tee tarvittavat muutokset.
-4. Paina **Muodosta työvuoroehdotus**.
-5. Vaihda Ehdotus ja tarkistus -välilehdelle.
-6. Muuta työntekijää, vuorokellonaikaa tai poista työvuoro.
-7. Tarkista virheet ja täyttämättömät tarpeet.
-8. Paina **Hyväksy suunnitelma**.
-9. Paina julkaisuvaiheessa **Julkaise työvuorot**.
-10. Vaihda työntekijänäkymään, valitse työntekijä ja tarkista julkaistu työvuoro.
+Kohteiden tarpeet vaihtelevat yhdestä kolmeen työntekijään. Sairaalatornin esimerkki näyttää tilanteen, jossa osaamisvaatimuksen täyttäviä työntekijöitä ei ole tarpeeksi koko tarpeeseen. Tiedot ovat palvelimen muistissa: backendin uudelleenkäynnistys palauttaa esimerkkitiedot ja poistaa istunnon aikana tehdyt muutokset.
 
-## Teknologiat
+## Tärkeimmät toteutusvalinnat
 
-### Backend
+Backend on Java 21:llä ja Spring Bootilla toteutettu REST-palvelu. Frontend käyttää Reactia, TypeScriptiä ja Viteä. Tietokannan sijaan tiedot pidetään muistissa, jotta demo on helppo käynnistää ilman erillistä tietokantapalvelua.
 
-- Java 21
-- Spring Boot 3
-- REST API
-- Muistissa toimivat repository-rajapinnat
-- Java Collections testidatalle ja sovellustilalle
-- JUnit ja Spring MockMvc testaukseen
+Vuoroehdotus muodostetaan yksinkertaisella kohde kerrallaan etenevällä greedy-algoritmilla. Se tarkistaa työntekijän osaamisen, vahvistetun saatavuuden, esteet, päällekkäisyydet ja viikoittaisen tuntirajan. Työpäivä-, vuoro- ja kohdekokemustoiveet vaikuttavat valintaan, mutta vapaapäivätoive ei estä sijoittamista. Menetelmä on tarkoitettu demon havainnollistamiseen eikä takaa koko viikon parasta mahdollista vuorolistaa.
 
-Tietokantaa ei käytetä. Kaikki tiedot ja työvuorot tallennetaan palvelimen muistiin. Sovelluksen uudelleenkäynnistyksessä testidata luodaan uudelleen.
+Manuaalista vuoroa lisättäessä tai muokattaessa backend tarkistaa työntekijän, osaamisen, esteen, saatavuuden, päällekkäisyyden ja päivittäisen tuntirajan. Validointivirhe palautetaan käyttöliittymään, joka näyttää sen käyttäjälle.
 
-### Frontend
+### Testaus
 
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- Lucide React -ikonit
-
-## Projektin rakenne
-
-```text
-.
-├── backend/
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/fi/minidemo/planner/
-│       │   ├── api/
-│       │   ├── domain/
-│       │   ├── optimization/
-│       │   └── repository/
-│       └── test/java/fi/minidemo/planner/
-├── frontend/
-│   ├── src/
-│   │   ├── api.ts
-│   │   ├── App.tsx
-│   │   └── index.css
-│   └── package.json
-└── README.md
-```
-
-### Backendin kokonaisuudet
-
-- `domain`: työntekijä, saatavuus, toive, siivouskohde, työvuoro ja työvuoron tila.
-- `repository`: muistitoteutukset työntekijöille, kohteille ja työvuoroille.
-- `optimization`: ehdotuksen muodostaminen ja shiftien validointi.
-- `api`: REST-controller, palvelu ja HTTP-pyyntöjen tietomallit.
-
-Muistitoteutukset erottavat sovelluslogiikan pysyvän tallennuksen toteutuksesta. Tietokannan voi lisätä myöhemmin toteuttamalla samat repository-rajapinnat tietokantaan.
-
-## Käynnistyminen
-
-### Vaatimukset
-
-- Java 21 tai uudempi
-- Maven
-- Node.js ja npm
-
-### Käynnistä backend
+Backendissä on yksikkötestejä optimoinnille ja vuorojen säännöille sekä Spring MockMvc -integraatiotestejä REST-rajapinnalle. Testeissä tarkistetaan esimerkiksi esteen ja osaamisen vaikutus, vapaapäivätoiveen pehmeä luonne, usean kohteen täyttämättömät henkilöstöpaikat sekä keskeisiä API-toimintoja.
 
 ```bash
 cd backend
-mvn spring-boot:run
+./mvnw test
 ```
 
-Backend käynnistyy osoitteeseen `http://localhost:8080`.
-
-### Käynnistä frontend
+Frontendin TypeScript-tarkistus ja tuotantobuild:
 
 ```bash
 cd frontend
-npm install
-npm run dev
-```
-
-Frontend käynnistyy oletuksena osoitteeseen `http://localhost:5173`. Kehityspalvelimen Vite-konfiguraatio välittää `/api`-pyynnöt backendin porttiin 8080.
-
-## Testaus
-
-### Backendtestit
-
-```bash
-cd backend
-mvn test
-```
-
-### Frontendbuild
-
-```bash
-cd frontend
+npm ci
 npm run build
 ```
 
-Testit kattavat muun muassa kelvollisen ehdotuksen, esteen, osaamisvaatimuksen, manuaalisen validoinnin ja REST-käynnistymisen perustapaukset.
+Lint-tarkistus:
 
-## Testidata
+```bash
+cd frontend
+npm run lint
+```
 
-Sovelluksen käynnistyksessä luodaan:
+## Keskeneräiset asiat ja rajaukset
 
-- 8 työntekijää;
-- 5 siivouskohdetta;
-- eri osaamisalueita;
-- vahvistettuja ja puuttuvia saatavuuksia;
-- esteitä;
-- vapaapäivä-, työpäivä- ja vuorotoiveita;
-- erilaisia työaikarajoja;
-- kohteita, joille tarvitaan yksi tai useampi työntekijä;
-- esimerkki tilanteesta, jossa kaikkia tarpeita ei voida täyttää.
+- **Optimointi on suuntaa-antava.** Algoritmi käsittelee kohteet yksi kerrallaan; se ei ratkaise koko viikon yhdistelmää globaalisti eikä takaa tuntien tasaista jakautumista.
+- **Kaikkia työaikasääntöjä ei tarkisteta.** Optimointi ei tarkista päivittäistä tuntirajaa eikä vuorojen välistä lepoaikaa. Manuaalisen vuoron tarkistus ei puolestaan valvo viikkotuntirajaa. Lakia tai työehtosopimusta ei validoida.
+- **Puuttuva henkilöstö ei automaattisesti estä julkaisua.** Hyväksyntä validoi vuorot, ei kohteiden henkilöstötarpeiden täyttymistä.
+- **Työvuoron lisääminen ei onnistu käyttöliittymästä.** Backendissä on lisäysrajapinta, mutta käyttöliittymässä ei ole lomaketta tai painiketta.
+- **Julkaistun vuoron muutoksesta ei kysytä erillistä vahvistusta.** Poissaolon jälkeinen uudelleenjärjestely on vain merkintä, ei automaattinen korvaavan työntekijän ehdotus.
+- **Sovelluksessa ei ole kirjautumista tai käyttöoikeuksia.** Esihenkilö- ja työntekijänäkymät ovat demonäkymiä, ja työntekijänäkymässä voi valita minkä tahansa demotyöntekijän.
+- **Tiedot eivät säily backendin uudelleenkäynnistyksen yli.** Pysyvää tallennusta tai tietokantaa ei ole.
 
-Suunnittelujaksona käytetään 7.–13. joulukuuta 2026.
+## Käynnistäminen
 
-## Optimointimalli
+Tarvitset JDK 21:n tai uudemman sekä Node.js-version 20.19+ tai 22.12+:n ja npm:n. Mavenia ei tarvitse asentaa erikseen, sillä backendissä on Maven Wrapper.
 
-Nykyinen MVP-optimointi on paikallinen greedy-algoritmi.
+Käynnistä backend omassa terminaalissaan:
 
-### Pakolliset ehdot
+```bash
+cd backend
+./mvnw spring-boot:run
+```
 
-- Työntekijää ei sijoiteta päivään tai aikaan, johon hän on merkinnyt poissaolon.
-- Päällekkäisiä työvuoroja ei muodosteta samalle työntekijälle.
-- Työntekijällä pitää olla kohteen vaadittu osaaminen.
-- Vuoron on sovittava saatavuusikkunaan.
-- Vuoro ei saa ylittää työntekijän päivittäistä työaikarajaa.
-- Vuoron on pysyttävä työntekijän viikkotuntirajan sisällä.
+Windowsissa aja samassa kansiossa `mvnw.cmd spring-boot:run`. Backend käynnistyy porttiin 8080.
 
-### Toiveet soft constraintina
+Käynnistä frontend toisessa terminaalissa:
 
-Optimointi antaa pisteitä:
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-- toivotusta työpäivästä;
-- toivotusta aamuvuorosta;
-- toivotusta iltavuorosta;
-- aiemmasta kokemuksesta kohteessa.
+Frontendin osoite on `http://localhost:5173`.
 
-Vapaapäivätoive vähentää sijoittamisen todennäköisyyttä. Toive on ohitettavissa, jos kohteen henkilöstötarve vaatii sen. Vapaapäivätoive ei ole estettävä hard constraint, kun taas poissaolo tai este estävät vuoron.
+## API lyhyesti
 
-Toteutuneet toiveet näkyvät tarkistusnäkymässä. Jokaisen vuoron yhteydessä näkyy myös työntekijän kyseisenä päivänä antama toive.
+Kaikki backendin reitit alkavat `/api`-etuliitteellä. Rajapinta ei vaadi kirjautumista, ja CORS sallii demossa pyynnöt kaikista alkuperistä.
 
-## Manuaalinen tarkistus
-
-Työntekijän vaihtaminen ja vuoronajan muokkaaminen validoidaan samoilla perussäännöillä. Uutta työvuoroa ei voi tällä hetkellä lisätä käyttöliittymästä.
-
-Virheistä näytetään käyttäjälle näkyvä pop-up:
-
-- osaamisvaatimus puuttuu;
-- pakollinen este;
-- saatavuus ei kata vuoroa;
-- päivä- tai työaikaraja ylittyy;
-- vuoro menee päällekkäin.
-
-Epäkelpo muutos estetään tallentamasta.
-
-## Poikkeustilanteet
-
-- Puuttuva saatavuus näkyy esihenkilölle selkeänä varoituksena.
-- Puuttuva henkilöstö jää täyttämättömänä tarpeena.
-- Puuttuvan osaamisen syy näkyy suunnitelman ongelmana.
-- Manuaaliset päällekkäisyydet estetään.
-- Epäkelpo työvuoro ei hyväksytä.
-- Optimointivirheeseen käytetään ymmärrettävää virheilmoitusta.
-- Poissaolo voidaan merkitä ja julkaistut vuorot merkitään uudelleenjärjestelyä vaativiksi.
-
-## MVP:n toteutustaso
-
-| Osa-alue | Toteutustaso |
+| Reitit | Käyttö |
 |---|---|
-| Työntekijän saatavuus- ja poissaolonäkymä | Toteutettu |
-| Työpäivä-, vapaapäivä- ja vuorotoiveet | Toteutettu |
-| Siivouskohteiden tarpeiden muokkaus | Toteutettu |
-| Greedy-ehdotuksen muodostaminen | Toteutettu |
-| Osaaminen, esteet ja saatavuus ehdotuksessa | Toteutettu |
-| Täyttämättömien tarveiden näkyminen | Toteutettu |
-| Manuaalinen työntekijän ja ajan muokkaus | Toteutettu |
-| Validointivirheiden pop-up | Toteutettu |
-| Hyväksyntä ja julkaisu | Toteutettu |
-| Työntekijän julkaistut työvuorot | Toteutettu |
-| Kokonaisoptimointi OR-Toolsilla | Ei toteutettu MVP:nä |
-| Lepoaikojen täydellinen globaali validointi | Ei toteutettu MVP:nä |
-| Uuden työvuoron lisäys manuaalisesti | Ei toteutettu käyttöliittymässä |
-| Julkaistun vuoron vahvistusdialogi | Ei toteutettu MVP:nä |
-| Poissaolo julkaisun jälkeen ja uudelleenjärjestely | Toteutettu osittain |
-| Suunnittelutilan pysyvä tallennus | Ei toteutettu; tieto säilyy muistissa |
-| Lakisääteinen työehtovalidointi | Ei kovakoodattu; rajoja tulee konfiguroida |
+| `GET /api/employees`, `GET /api/sites`, `GET /api/shifts` | Hae työntekijät, kohteet ja vuorot. |
+| `PUT /api/employees/{id}/availability` | Tallenna työntekijän saatavuudet ja toiveet. |
+| `PUT /api/sites/{id}` | Päivitä kohteen tarve ja aikataulu. |
+| `POST /api/optimize` | Muodosta ehdotus; aiemmat vuorot korvataan. |
+| `PUT /api/shifts/{id}`, `DELETE /api/shifts/{id}` | Muuta tai poista vuoro. |
+| `POST /api/approve`, `POST /api/publish` | Hyväksy ja julkaise suunnitelma. |
+| `POST /api/employees/{id}/absence` | Merkitse työntekijän poissaolo. |
+| `GET /api/plan` | Hae viimeisin optimointitulos; ensimmäisellä pyynnöllä optimointi ajetaan. |
+| `POST /api/shifts` | Lisää vuoro API:n kautta; käyttöliittymässä ei ole tähän toimintoa. |
 
-## Ajankohtaiset MVP-rajoitukset
+Päivämäärän muoto on `YYYY-MM-DD` ja kellonajan `HH:mm:ss`. Esimerkiksi saatavuus tallennetaan näin:
 
-- Optimointi on greedy-algoritmi, eikä se minimoi koko viikon ratkaisua OR-Toolsilla tai kokonaisoptimoinnilla.
-- Viikon tasainen tuntijakauma on heuristinen, ei globaali optimointiratkaisu.
-- Lepoaika eri vuoropäivien välillä ei ole toteutettu globaalina validointisääntönä.
-- Julkaistun vuoron muutos vaatii vielä backendin vahvistus- ja vastaanotto-tilan.
-- Suunnittelutila säilytetään vain palvelimen muistissa.
-- Testidata latautuu uudelleen palvelimen uudelleenkäynnistyksessä.
-- Lakisääteiset ja työehtosopimusten työaikarajat on määritettävä erikseen ennen tuotantokäyttöä.
-- Käyttöliittymässä ei ole “Lisää työvuoro” -painiketta.
-- Julkaistun vuoron muokkaus ei käytä erillistä vahvistusdialogia.
+```json
+{
+  "availabilities": [
+    {"date": "2026-12-07", "startTime": "06:00:00", "endTime": "22:00:00", "blocked": false}
+  ],
+  "preferences": [
+    {"date": "2026-12-07", "kind": "DAY", "value": "Toivottu työpäivä"}
+  ]
+}
+```
 
-## MVP:n seuraavat kehitysaskeleet
+Kun vuoron validointi, hyväksyntä tai julkaisu epäonnistuu, API palauttaa yleensä HTTP `400` -vastauksen, jonka `issues`-listassa on virhekoodi ja luettava kuvaus. Optimoinnin täyttämättömät paikat puolestaan palautuvat optimoinnin tuloksen osana, eivät HTTP-virheenä.
 
-1. Korvata greedy-logiikka kokonaisoptimointilla, esimerkiksi Google OR-Toolsilla.
-2. Lisätä työntekijäkohtaisten työviikkojen ja lepoaikojen globaali validointi.
-3. Lisätä vahvistus julkaistun työvuoron muutokselle.
-4. Suojata julkaistut vuorot uudelleenoptimoinnin yhteydessä.
-5. Lisätä poissaolon jälkeinen ehdotettu uudelleenjärjestely.
-6. Lisätä suunnittelutilan säilytys ja tietokantaan siirrettävä repository-toteutus.
-7. Lisätä laajemmat yksikkö- ja selainpohjaiset integraatiotestit.
+Backendissä ei ole omaa keskitettyä poikkeuskäsittelijää tai pyyntöjen kenttien erillistä validointikerrosta. Spring palauttaa esimerkiksi virheellisen JSONin yleensä HTTP `400` -vastauksena. Kaikkia tuntemattomia tunnisteita ei käsitellä `404`-vastauksina, eikä vuoron validointi erikseen tarkista tuntematonta kohdetta.
+
+## Teknologiat ja rakenne
+
+```text
+backend/
+  .mvn/wrapper/       Maven Wrapperin asetukset
+  mvnw, mvnw.cmd      Maven Wrapper macOS/Linuxille ja Windowsille
+  src/main/java/      API, domain-mallit, optimointi ja muistivarastot
+  src/test/java/      Backendin testit
+frontend/
+  src/App.tsx         Käyttöliittymä
+  src/api.ts          API-kutsut ja vastaustyypit
+  vite.config.ts      Kehityspalvelimen API-proxy
+```

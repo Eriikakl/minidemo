@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
+      // Kehityspalvelin välittää selaimen /api-pyynnöt backendille.
       '/api': 'http://localhost:8080',
     },
   },

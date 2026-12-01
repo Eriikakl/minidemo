@@ -13,17 +13,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Muistissa oleva työntekijävarasto sekä sovelluksen uudelleen luotava demoaineisto. */
 @Repository
 public class InMemoryEmployeeRepository {
     private final Map<String, Employee> employees = new ConcurrentHashMap<>();
 
+    /** Luo esimerkkityöntekijät, osaamiset, saatavuudet ja toiveet sovelluksen käynnistyessä. */
     public InMemoryEmployeeRepository() {
         LocalDate monday = LocalDate.of(2026, 12, 7);
         add(employee("emp-1", "Anna", "Korhonen", List.of("Lattiat", "Toimistosiivous"),
                 40, 8, 11, true, monday, List.of("site-1"), List.of(
                 new Preference(monday, "DAY", "Toiveena maanantai"),
                 new Preference(monday.plusDays(4), "DAY_OFF", "Perjantai-vapaa"))));
-        add(employee("emp-2", "Mikko", "Laaksonen", List.of("Lattiat", "Raskaansiivous"),
+        add(employee("emp-2", "Mikko", "Laaksonen", List.of("Lattiat", "Teollisuussiivous"),
                 40, 8, 11, true, monday, List.of("site-2"), List.of(
                 new Preference(monday.plusDays(1), "SHIFT", "Aamuvuoro"),
                 new Preference(monday.plusDays(3), "DAY_OFF", "Vapaapäivä"))));
@@ -36,7 +38,7 @@ public class InMemoryEmployeeRepository {
         add(employee("emp-5", "Liisa", "Mäkinen", List.of("Lattiat", "Saniteettitilat"),
                 30, 7, 11, true, monday, List.of("site-1", "site-5"), List.of(
                 new Preference(monday.plusDays(4), "SHIFT", "Iltavuoro"))));
-        add(employee("emp-6", "Olli", "Heikkinen", List.of("Raskaansiivous", "Lasipinnat"),
+        add(employee("emp-6", "Olli", "Heikkinen", List.of("Teollisuussiivous", "Lasipinnat"),
                 40, 9, 12, true, monday, List.of("site-2"), List.of(
                 new Preference(monday.plusDays(1), "DAY_OFF", "Vapaapäivä"))));
         add(employee("emp-7", "Elina", "Rautiainen", List.of("Toimistosiivous"),
@@ -45,6 +47,7 @@ public class InMemoryEmployeeRepository {
                 40, 8, 11, true, monday, List.of("site-5"), List.of()));
     }
 
+    /** Kokoaa yhden työntekijän seitsemän päivän oletussaatavuuden ja demopoikkeukset. */
     private Employee employee(String id, String first, String last, List<String> skills,
                               int weekly, int daily, int rest, boolean confirmed, LocalDate monday,
                               List<String> experienced, List<Preference> preferences) {
@@ -65,15 +68,19 @@ public class InMemoryEmployeeRepository {
                 availability, preferences, experienced);
     }
 
+    /** Palauttaa kopion työntekijälistasta; kartan järjestystä ei taata. */
     public List<Employee> findAll() {
         return List.copyOf(employees.values());
     }
+    /** Etsii työntekijän tunnisteella; tyhjä tulos tarkoittaa, ettei tunnistetta löydy. */
     public Optional<Employee> findById(String id) {
         return Optional.ofNullable(employees.get(id));
     }
+    /** Lisää tai korvaa työntekijän tunnisteen perusteella. */
     public void save(Employee employee) {
         employees.put(employee.id(), employee);
     }
+    /** Lisää demotyöntekijän käynnistysvaiheessa. */
     public void add(Employee employee) {
         employees.put(employee.id(), employee);
     }

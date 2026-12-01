@@ -9,12 +9,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/** Testaa HTTP-rajapintojen toiminnan Spring-kontekstissa ilman erillistä verkkopalvelinta. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class PlanningControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    /** Optimointireitti palauttaa vuorolistan ja käyttöliittymän tilaviestin. */
     @Test
     void optimizeEndpointReturnsProposal() throws Exception {
         mockMvc.perform(post("/api/optimize"))
@@ -23,6 +25,7 @@ class PlanningControllerIntegrationTest {
                 .andExpect(jsonPath("$.message").exists());
     }
 
+    /** Saatavuuden tallennus päivittää samalla työntekijän vahvistustilan. */
     @Test
     void employeeAvailabilityCanBeConfirmed() throws Exception {
         String body = """
@@ -34,6 +37,7 @@ class PlanningControllerIntegrationTest {
                 .andExpect(jsonPath("$.availabilityConfirmed").value(true));
     }
 
+    /** Julkaisun jälkeen vuorot ovat edelleen haettavissa API:n kautta. */
     @Test
     void publishedShiftEndpointsReturnEmployeeShifts() throws Exception {
         mockMvc.perform(post("/api/optimize")).andExpect(status().isOk());

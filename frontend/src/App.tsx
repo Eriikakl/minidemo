@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock3, MapPin, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { api, type Employee, type Plan, type Preference, type Shift, type Site } from './api'
 
+/** Muuntaa kellonaikojen erotuksen näytettäväksi desimaalituntimääräksi. */
 function shiftHours(shift: Shift) {
   const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
   return ((toMinutes(shift.endTime) - toMinutes(shift.startTime)) / 60).toFixed(1)
 }
 
+/** Sovelluksen juurikomponentti: lataa yhteisen datan ja vaihtaa roolinäkymää. */
 function App() {
   const [role, setRole] = useState<'manager' | 'employee'>('manager')
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -16,12 +18,15 @@ function App() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
+  // Kaikille näkymille yhteinen alkulataus, jotta työntekijä- ja kohdetiedot pysyvät yhtenäisinä.
   const load = async () => {
     const [emps, s, sh] = await Promise.all([api.employees(), api.sites(), api.shifts()])
     setEmployees(emps); setSites(s); setShifts(sh)
   }
+  // Käynnistyksessä haetaan nykytila palvelimelta; latausvirhe näytetään sivulla.
   useEffect(() => { load().catch(e => setError(e.message)) }, [])
 
+  /** Pyytää uuden optimointituloksen ja päivittää sekä ehdotuksen että vuorolistan. */
   const runOptimize = async () => {
     setError(''); setNotice('')
     try {
@@ -60,6 +65,7 @@ function App() {
   )
 }
 
+/** Työntekijän oma näkymä: saatavuuden muokkaus ja julkaistujen vuorojen katselu. */
 function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }: {
   employees: Employee[]; sites: Site[]; shifts: Shift[]; reload: () => Promise<void>
   setNotice: (v: string) => void; setError: (v: string) => void
@@ -69,6 +75,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
 
   useEffect(() => {
     const employee = employees.find(e => e.id === selected) || employees[0]
+    // Lomake käyttää kopiota, jotta keskeneräiset muutokset eivät muuta ladattua dataa.
     setDraft(employee ? {
       ...employee,
       availabilities: employee.availabilities.map(a => ({ ...a })),
@@ -80,6 +87,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
 
   const employee = draft
 
+  /** Kääntää valitun päivän esteen päälle tai pois luonnoksessa. */
   const toggleBlocked = (index: number) => {
     if (!employee) return
     setDraft({
@@ -89,6 +97,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
     })
   }
 
+  /** Korvaa saman päivän samantyyppisen toiveen uudella valinnalla. */
   const setPreference = (date: string, kind: 'DAY' | 'DAY_OFF' | 'SHIFT', value: string) => {
     if (!employee) return
     const preferences: Preference[] = employee.preferences.filter(p =>
@@ -99,6 +108,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
     setDraft({ ...employee, preferences })
   }
 
+  /** Poistaa valitun päivän päivä- tai vuorotoiveen luonnoksesta. */
   const removePreference = (date: string, kind: 'DAY' | 'DAY_OFF' | 'SHIFT') => {
     if (!employee) return
     setDraft({
@@ -110,6 +120,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
     })
   }
 
+  /** Päivittää saatavuusikkunan alku- tai loppuajan valitulle päivälle. */
   const updateAvailabilityTime = (
     index: number,
     field: 'startTime' | 'endTime',
@@ -123,6 +134,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
     })
   }
 
+  /** Tallentaa luonnoksen palvelimelle ja lataa tallennetun tilan takaisin. */
   const submit = async () => {
     if (!employee) return
     setError('')
@@ -235,6 +247,7 @@ function EmployeeView({ employees, sites, shifts, reload, setNotice, setError }:
   )
 }
 
+/** Esihenkilön vaiheittainen näkymä lähtötiedoista ehdotuksen julkaisuun. */
 function ManagerView({ employees, sites, shifts, plan, setNotice, setError, reload, runOptimize }: {
   employees: Employee[]; sites: Site[]; shifts: Shift[]; plan: Plan | null
   setNotice: (v: string) => void; setError: (v: string) => void
@@ -245,6 +258,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
   const [inputSection, setInputSection] = useState<'availability' | 'sites'>('availability')
   const [validationModal, setValidationModal] = useState<string[] | null>(null)
 
+  /** Tallentaa yhden kohteen muokatun kentän ja päivittää listan palvelimelta. */
   const updateSite = async (site: Site, field: keyof Site, value: string | number) => {
     try {
       const body = { ...site, [field]: value }
@@ -252,6 +266,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
       await reload(); setNotice('Siivouskohteen tiedot tallennettiin.')
     } catch (e) { setError((e as Error).message) }
   }
+  /** Muokkaa työntekijää tai kellonaikaa; backend hylkää säännöt rikkovat muutokset. */
   const editShift = async (shift: Shift, field: 'employeeId' | 'startTime' | 'endTime', value: string) => {
     setError('')
     try {
@@ -264,9 +279,11 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
       setError(message)
     }
   }
+  /** Poistaa vuoron ja hakee palvelimella olevan suunnitelman uudelleen. */
   const deleteShift = async (id: string) => {
     await api.deleteShift(id); await reload(); setNotice('Työvuoro poistettiin.')
   }
+  /** Hyväksyy suunnitelman vasta backendin validoinnin jälkeen. */
   const approve = async () => {
     setError('')
     try {
@@ -279,6 +296,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
       return false
     }
   }
+  /** Julkaisee hyväksytyt vuorot työntekijänäkymään. */
   const publish = async () => {
     setError('')
     try { await api.publish(); await reload(); setNotice('Työvuorot julkaistiin työntekijöille.') }
@@ -315,6 +333,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
         ))}
       </nav>
 
+      {/* Vaihe 1: lähtötiedot; optimointi käynnistyy vasta esihenkilön painikkeesta. */}
       {step === 1 && <section>
         <div className="mb-4 flex gap-2">
           <button onClick={() => setInputSection('availability')} className={`rounded-lg px-4 py-2 text-sm font-semibold ${inputSection === 'availability' ? 'bg-cyan-800 text-white' : 'border border-slate-200 bg-white'}`}>Työntekijöiden saatavuus</button>
@@ -350,6 +369,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
         <button onClick={async () => { if (await runOptimize()) setStep(2) }} className="btn-primary mt-5"><Sparkles size={17}/>Muodosta työvuoroehdotus</button>
       </section>}
 
+      {/* Vaihe 2: ehdotusta voi tarkistaa ja muokata ennen hyväksyntää. */}
       {step === 2 && <section>
         <div className="card mb-4 flex items-center justify-between">
           <div><h2 className="font-bold">Työvuoroehdotus</h2><p className="text-sm text-slate-500">Tarkista vuorot, muutokset, tuntimäärät ja ongelmat.</p></div>
@@ -404,6 +424,7 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
         </div>
       </section>}
 
+      {/* Vaihe 3: julkaisu tehdään erillisellä toiminnolla hyväksynnän jälkeen. */}
       {step===3&&<section className="card text-center py-12">
         <CheckCircle2 className="mx-auto text-emerald-600" size={44}/>
         <h2 className="mt-3 text-xl font-bold">Julkaisuvalmis</h2>

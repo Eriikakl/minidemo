@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/** Koordinoi optimointia, vuorojen validointia ja suunnitelman tilasiirtymiä. */
 @Service
 public class PlanningService {
     private final InMemoryEmployeeRepository employees;
@@ -32,12 +33,17 @@ public class PlanningService {
         this.optimizer = optimizer;
     }
 
+    /** Laskee uuden ehdotuksen ja korvaa sillä muistissa olevat aiemmat vuorot. */
     public OptimizationResult optimize() {
         lastResult = optimizer.optimize();
         shifts.replaceAll(lastResult.shifts());
         return lastResult;
     }
 
+    /**
+     * Palauttaa viimeisimmän tuloksen; jos optimointia ei ole vielä ajettu, muodostaa sen.
+     * Vuorolista luetaan muistivarastosta, jotta käyttöliittymän manuaaliset muutokset näkyvät.
+     */
     public OptimizationResult getLastResult() {
         if (lastResult == null) return optimize();
         List<PlanIssue> issues = new ArrayList<>(lastResult.issues());
@@ -45,13 +51,14 @@ public class PlanningService {
                 lastResult.fulfilledPreferences(), lastResult.complete(), lastResult.message());
     }
 
+    /** Päivittää vuoron ja hyväksyy muutoksen vain, jos samat säännöt kuin luonnissa täyttyvät. */
     public List<PlanIssue> updateShift(String id, ShiftRequest request) {
         Shift existing = shifts.findById(id).orElse(null);
         if (existing == null) return List.of(new PlanIssue("NOT_FOUND", "ERROR",
                 "Vuoroa ei löytynyt", "Vuoro on poistettu tai sitä ei ole vielä luotu.",
                 request.siteId(), request.employeeId(), request.date(), request.startTime(), request.endTime()));
         if (existing.status() == ShiftStatus.PUBLISHED) {
-            // Published changes are explicit confirmations handled by the endpoint.
+            // MVP: tila säilytetään, mutta julkaistun vuoron muutokselle ei vielä vaadita erillistä vahvistusta.
         }
         Shift changed = new Shift(existing.id(), request.employeeId(), request.siteId(),
                 request.date(), request.startTime(), request.endTime(), existing.status(),
@@ -61,6 +68,7 @@ public class PlanningService {
         return issues;
     }
 
+    /** Luo ehdotustilaisen vuoron ja tallentaa sen vasta onnistuneen validoinnin jälkeen. */
     public List<PlanIssue> addShift(ShiftRequest request) {
         Shift shift = new Shift(UUID.randomUUID().toString(), request.employeeId(), request.siteId(),
                 request.date(), request.startTime(), request.endTime(), ShiftStatus.PROPOSAL,
@@ -70,6 +78,10 @@ public class PlanningService {
         return issues;
     }
 
+    /**
+     * Yhdistää optimointisäännöt ja päällekkäisyystarkistuksen.
+     * ignoreId jätetään tarkastamatta, kun olemassa olevaa vuoroa validoidaan itseään vasten.
+     */
     private List<PlanIssue> validate(Shift candidate, String ignoreId) {
         List<PlanIssue> issues = new ArrayList<>(optimizer.validateShift(candidate));
         for (Shift other : shifts.findAll()) {
@@ -88,10 +100,12 @@ public class PlanningService {
         return issues;
     }
 
+    /** Poistaa vuoron; puuttuva tunniste ei muuta muistivarastoa. */
     public void deleteShift(String id) {
         shifts.deleteById(id);
     }
 
+    /** Validoi julkaisemattomat vuorot ja asettaa kaikki vuorot hyväksytyiksi, jos virheitä ei löydy. */
     public List<PlanIssue> approve() {
         List<PlanIssue> issues = new ArrayList<>();
         for (Shift shift : shifts.findAll()) {
@@ -103,6 +117,7 @@ public class PlanningService {
         return List.of();
     }
 
+    /** Hyväksyy suunnitelman ja julkaisee vuorot, jos suunnitelmassa on julkaistavaa. */
     public List<PlanIssue> publish() {
         List<PlanIssue> issues = approve();
         if (!issues.isEmpty()) return issues;
@@ -117,6 +132,10 @@ public class PlanningService {
         return List.of();
     }
 
+    /**
+     * Merkitsee työntekijän saatavuuden vahvistamattomaksi.
+     * Hänen julkaistut vuoronsa saavat uudelleenjärjestelylipun, mutta niitä ei poisteta.
+     */
     public Employee markAbsence(String employeeId) {
         Employee employee = employees.findById(employeeId).orElseThrow();
         Employee updated = employee.withAvailability(employee.availabilities(), employee.preferences(), false);
@@ -128,6 +147,7 @@ public class PlanningService {
         return updated;
     }
 
+    /** Asettaa olemassa olevalle vuorolle uudelleenjärjestelylipun, jos vuoro löytyy. */
     public void markPublishedChange(String id) {
         shifts.findById(id).ifPresent(s -> shifts.save(new Shift(s.id(), s.employeeId(), s.siteId(),
                 s.date(), s.startTime(), s.endTime(), s.status(), s.notes(), true)));

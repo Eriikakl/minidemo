@@ -4,6 +4,7 @@ import fi.minidemo.planner.domain.Shift;
 import java.util.List;
 import java.util.Map;
 
+/** Optimoinnin tulos: vuorot, ongelmat, työntekijätunnit ja käyttöliittymän tilaviesti. */
 public record OptimizationResult(
         List<Shift> shifts,
         List<PlanIssue> issues,
