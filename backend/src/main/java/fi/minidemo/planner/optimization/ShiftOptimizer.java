@@ -52,51 +52,53 @@ public class ShiftOptimizer {
         }
 
         for (Site site : sites.findAll()) {
-            int assigned = 0;
-            // Toiveet ratkaisevat tasatilanteet, ja tuntimäärä jakaa työtä tasaisemmin.
-            List<Employee> candidates = employees.findAll().stream()
-                    .sorted((left, right) -> {
-                        int preferenceComparison = Integer.compare(
-                                preferenceScore(right, site),
-                                preferenceScore(left, site));
-                        if (preferenceComparison != 0) return preferenceComparison;
-                        return Long.compare(
-                                hours.getOrDefault(left.id(), 0L),
-                                hours.getOrDefault(right.id(), 0L));
-                    })
-                    .toList();
-            for (Employee employee : candidates) {
-                if (assigned >= site.requiredEmployees()) break;
-                // Jokainen ehto on pakollinen: epäkelpoa työntekijää ei kokeilla vuoron luontiin.
-                if (!employee.availabilityConfirmed()) continue;
-                if (!employee.skills().containsAll(site.requiredSkills())) continue;
-                if (isBlocked(employee, site)) continue;
-                if (!fitsAvailability(employee, site)) continue;
-                if (wouldOverlap(proposed, employee, site)) continue;
-                if (hours.get(employee.id()) + site.durationHours() > employee.weeklyHourLimit()) continue;
+            for (List<LocalTime> segment : splitSiteIntoSegments(site)) {
+                int assigned = 0;
+                // Toiveet ratkaisevat tasatilanteet, ja tuntimäärä jakaa työtä tasaisemmin.
+                List<Employee> candidates = employees.findAll().stream()
+                        .sorted((left, right) -> {
+                            int preferenceComparison = Integer.compare(
+                                    preferenceScore(right, site, segment.get(0)),
+                                    preferenceScore(left, site, segment.get(0)));
+                            if (preferenceComparison != 0) return preferenceComparison;
+                            return Long.compare(
+                                    hours.getOrDefault(left.id(), 0L),
+                                    hours.getOrDefault(right.id(), 0L));
+                        })
+                        .toList();
+                long segmentMinutes = Duration.between(segment.get(0), segment.get(1)).toMinutes();
+                for (Employee employee : candidates) {
+                    if (assigned >= site.requiredEmployees()) break;
+                    if (!employee.availabilityConfirmed()) continue;
+                    if (!employee.skills().containsAll(site.requiredSkills())) continue;
+                    if (isBlocked(employee, site)) continue;
+                    if (!fitsSegmentAvailability(employee, site, segment)) continue;
+                    if (wouldOverlapSegment(proposed, employee, site, segment)) continue;
+                    if (hours.get(employee.id()) * 60L + segmentMinutes
+                            > employee.weeklyHourLimit() * 60L) continue;
+                    if (exceedsExistingDailyLimit(proposed, employee, site, segmentMinutes)) continue;
 
-                Shift shift = new Shift(UUID.randomUUID().toString(), employee.id(), site.id(),
-                        site.date(), site.startTime(), site.endTime(), ShiftStatus.PROPOSAL,
-                        employee.experiencedSiteIds().contains(site.id())
-                                ? "Kokemusta kohteesta." : null, false);
-                proposed.add(shift);
-                hours.put(employee.id(), hours.get(employee.id()) + site.durationHours());
-                assigned++;
+                    Shift shift = new Shift(UUID.randomUUID().toString(), employee.id(), site.id(),
+                            site.date(), segment.get(0), segment.get(1), ShiftStatus.PROPOSAL,
+                            employee.experiencedSiteIds().contains(site.id())
+                                    ? "Kokemusta kohteesta." : null, false);
+                    proposed.add(shift);
+                    hours.put(employee.id(), hours.get(employee.id()) + segmentMinutes / 60);
+                    assigned++;
 
-                if (hasMatchingPreference(employee, site)) {
-                    preferences.put(employee.fullName(), preferences.get(employee.fullName()) + 1);
+                    if (hasMatchingPreference(employee, site, segment.get(0), segment.get(1))) {
+                        preferences.put(employee.fullName(), preferences.get(employee.fullName()) + 1);
+                    }
                 }
-            }
-            if (assigned < site.requiredEmployees()) {
-                String reason = findMissingReason(site);
-                // Luo oma ilmoitus jokaista täyttämätöntä henkilöstöpaikkaa kohti.
-                for (int position = assigned + 1; position <= site.requiredEmployees(); position++) {
-                    issues.add(new PlanIssue("UNFILLED_SHIFT", "ERROR",
-                            "Vuoroa ei täytetty", "Henkilöstöpaikka " + position + "/"
-                                    + site.requiredEmployees() + " kohteessa " + site.name() + " "
-                                    + site.date() + " " + site.startTime() + "–" + site.endTime()
-                                    + " jäi täyttämättä. " + reason,
-                            site.id(), null, site.date(), site.startTime(), site.endTime()));
+                if (assigned < site.requiredEmployees()) {
+                    String reason = findMissingReason(site);
+                    for (int position = assigned + 1; position <= site.requiredEmployees(); position++) {
+                        issues.add(new PlanIssue("UNFILLED_SHIFT", "ERROR",
+                                "Vuoroa ei täytetty", "Henkilöstöpaikka " + position + "/"
+                                        + site.requiredEmployees() + " kohteessa " + site.name() + " "
+                                        + segment.get(0) + "–" + segment.get(1) + " jäi täyttämättä. " + reason,
+                                site.id(), null, site.date(), segment.get(0), segment.get(1)));
+                    }
                 }
             }
         }
@@ -129,17 +131,76 @@ public class ShiftOptimizer {
                         && s.startTime().isBefore(site.endTime()));
     }
 
-    /** Selvittää, onko työntekijällä samalle päivälle työpäivä- tai vuorotoive. */
-    private boolean hasMatchingPreference(Employee employee, Site site) {
+    /** Jakaa pitkän kohteen kahdeksan tunnin vuoron pituisiin työjaksoihin. */
+    private List<List<LocalTime>> splitSiteIntoSegments(Site site) {
+        List<List<LocalTime>> segments = new ArrayList<>();
+        long totalMinutes = Duration.between(site.startTime(), site.endTime()).toMinutes();
+        long segmentMinutes = 8L * 60L;
+        LocalTime segmentStart = site.startTime();
+
+        while (totalMinutes > 0) {
+            long currentMinutes = Math.min(totalMinutes, segmentMinutes);
+            LocalTime segmentEnd = segmentStart.plusMinutes(currentMinutes);
+            segments.add(List.of(segmentStart, segmentEnd));
+            segmentStart = segmentEnd;
+            totalMinutes -= currentMinutes;
+        }
+        return segments;
+    }
+
+    /** Vaatii yhden vahvistetun saatavuusikkunan kattamaan jaetun vuoron segmentin. */
+    private boolean fitsSegmentAvailability(Employee employee, Site site, List<LocalTime> segment) {
+        return employee.availabilities().stream().anyMatch(a ->
+                a.date().equals(site.date()) && !a.blocked()
+                        && !segment.get(0).isBefore(a.startTime())
+                        && !segment.get(1).isAfter(a.endTime()));
+    }
+
+    /** Tarkistaa päällekkäisyydet yhdelle jaetulle vuoro-osalle. */
+    private boolean wouldOverlapSegment(List<Shift> shifts, Employee employee, Site site,
+                                       List<LocalTime> segment) {
+        return shifts.stream()
+                .filter(s -> s.employeeId().equals(employee.id()))
+                .filter(s -> s.date().equals(site.date()))
+                .anyMatch(s -> segment.get(0).isBefore(s.endTime())
+                        && s.startTime().isBefore(segment.get(1)));
+    }
+
+    /** Estää jaetut vuorot, jos ne yhdessä aiempien saman päivän vuorojen kanssa ylittävät päivärajan. */
+    private boolean exceedsExistingDailyLimit(List<Shift> shifts, Employee employee, Site site,
+                                               long candidateMinutes) {
+        long existingMinutes = shifts.stream()
+                .filter(s -> s.employeeId().equals(employee.id()))
+                .filter(s -> s.date().equals(site.date()))
+                .mapToLong(Shift::durationMinutes)
+                .sum();
+        return existingMinutes + candidateMinutes > employee.dailyHourLimit() * 60L;
+    }
+
+    /** Selvittää, onko työntekijällä samalle päivälle ja vuoro-osalle sopiva työpäivä- tai vuorotoive. */
+    private boolean hasMatchingPreference(Employee employee, Site site, LocalTime segmentStart,
+                                          LocalTime segmentEnd) {
         return employee.preferences().stream().anyMatch(p ->
-                p.date().equals(site.date()) && ("DAY".equals(p.kind()) || "SHIFT".equals(p.kind())));
+                p.date().equals(site.date()) && (
+                        "DAY".equals(p.kind())
+                        || ("SHIFT".equals(p.kind())
+                                && preferenceMatchesShift(p, segmentStart, segmentEnd))));
+    }
+
+    private boolean preferenceMatchesShift(Preference preference, LocalTime segmentStart,
+                                           LocalTime segmentEnd) {
+        String value = preference.value() == null ? "" : preference.value().toLowerCase();
+        boolean evening = !segmentStart.isBefore(LocalTime.of(12, 0));
+        if (value.contains("aamu")) return !evening;
+        if (value.contains("ilta")) return evening;
+        return false;
     }
 
     /**
      * Laskee valintajärjestykseen vaikuttavat pehmeät pisteet.
      * Vapaapäivätoive laskee pisteitä, mutta ei estä sijoittamista.
      */
-    private int preferenceScore(Employee employee, Site site) {
+    private int preferenceScore(Employee employee, Site site, LocalTime segmentStart) {
         int score = 0;
         for (Preference preference : employee.preferences()) {
             if (!preference.date().equals(site.date())) continue;
@@ -147,9 +208,11 @@ public class ShiftOptimizer {
             if ("DAY".equals(preference.kind())) score += 50;
             if ("SHIFT".equals(preference.kind())) {
                 String value = preference.value() == null ? "" : preference.value().toLowerCase();
-                boolean morning = site.startTime().isBefore(LocalTime.of(12, 0));
+                boolean morning = segmentStart.isBefore(LocalTime.of(12, 0));
                 if (value.contains("aamu") && morning) score += 30;
                 if (value.contains("ilta") && !morning) score += 30;
+                if (value.contains("aamu") && !morning) score -= 500;
+                if (value.contains("ilta") && morning) score -= 500;
             }
         }
         if (employee.experiencedSiteIds().contains(site.id())) score += 10;
@@ -186,6 +249,11 @@ public class ShiftOptimizer {
                     "Valitse työntekijä.", shift.siteId(), shift.employeeId(),
                     shift.date(), shift.startTime(), shift.endTime()));
             return issues;
+        }
+        if (!employee.availabilityConfirmed()) {
+            issues.add(new PlanIssue("AVAILABILITY_NOT_CONFIRMED", "ERROR", "Saatavuus vahvistamatta",
+                    employee.fullName() + " on merkitty poissaolevaksi.",
+                    shift.siteId(), employee.id(), shift.date(), shift.startTime(), shift.endTime()));
         }
         if (site != null && !employee.skills().containsAll(site.requiredSkills())) {
             issues.add(new PlanIssue("SKILL_MISSING", "ERROR", "Osaamisvaatimus puuttuu",

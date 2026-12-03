@@ -46,4 +46,17 @@ class PlanningControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
+
+    /** Poissaolomerkintä poistaa työntekijän kaikki vuorot suunnitelmasta. */
+    @Test
+    void absenceRemovesEmployeeShifts() throws Exception {
+        mockMvc.perform(post("/api/optimize")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/employees/emp-1/absence"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availabilityConfirmed").value(false));
+        mockMvc.perform(get("/api/shifts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.employeeId == 'emp-1')]").isEmpty());
+    }
+
 }

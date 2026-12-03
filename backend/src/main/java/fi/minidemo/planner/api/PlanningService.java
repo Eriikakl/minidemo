@@ -84,17 +84,33 @@ public class PlanningService {
      */
     private List<PlanIssue> validate(Shift candidate, String ignoreId) {
         List<PlanIssue> issues = new ArrayList<>(optimizer.validateShift(candidate));
+        Employee employee = employees.findById(candidate.employeeId()).orElse(null);
+        boolean overlapFound = false;
+        long existingMinutes = 0;
         for (Shift other : shifts.findAll()) {
             if (other.id().equals(ignoreId) || other.employeeId() == null
                     || !other.employeeId().equals(candidate.employeeId())
                     || !other.date().equals(candidate.date())) continue;
+            existingMinutes += other.durationMinutes();
             if (candidate.startTime().isBefore(other.endTime())
                     && other.startTime().isBefore(candidate.endTime())) {
+                overlapFound = true;
                 issues.add(new PlanIssue("OVERLAP", "ERROR", "Päällekkäinen työvuoro",
                         "Vuoro menee päällekkäin toisen työvuoron kanssa.",
                         candidate.siteId(), candidate.employeeId(), candidate.date(),
                         candidate.startTime().isAfter(other.startTime()) ? candidate.startTime() : other.startTime(),
                         candidate.endTime().isBefore(other.endTime()) ? candidate.endTime() : other.endTime()));
+            }
+        }
+        if (employee != null && !overlapFound) {
+            long candidateMinutes = candidate.durationMinutes();
+            if (candidateMinutes > 0
+                    && existingMinutes + candidateMinutes > employee.dailyHourLimit() * 60L) {
+                issues.add(new PlanIssue("DAILY_TOTAL_LIMIT", "ERROR", "Päivän työaikaraja ylittyy",
+                        employee.fullName() + " saisisi saman päivän vuoroista yhteensä "
+                                + (existingMinutes + candidateMinutes) / 60.0 + " tuntia.",
+                        candidate.siteId(), candidate.employeeId(), candidate.date(),
+                        candidate.startTime(), candidate.endTime()));
             }
         }
         return issues;
@@ -133,17 +149,16 @@ public class PlanningService {
     }
 
     /**
-     * Merkitsee työntekijän saatavuuden vahvistamattomaksi.
-     * Hänen julkaistut vuoronsa saavat uudelleenjärjestelylipun, mutta niitä ei poisteta.
+     * Merkitsee työntekijän poissaolevaksi ja poistaa kaikki hänen vuoronsa suunnitelmasta.
+     * Poissaolevaa työntekijää ei myöskään oteta enää mukaan optimointiin tai manuaaliseen validointiin.
      */
     public Employee markAbsence(String employeeId) {
         Employee employee = employees.findById(employeeId).orElseThrow();
         Employee updated = employee.withAvailability(employee.availabilities(), employee.preferences(), false);
         employees.save(updated);
         shifts.findAll().stream()
-                .filter(s -> s.employeeId().equals(employeeId) && s.status() == ShiftStatus.PUBLISHED)
-                .forEach(s -> shifts.save(new Shift(s.id(), s.employeeId(), s.siteId(), s.date(),
-                        s.startTime(), s.endTime(), s.status(), s.notes(), true)));
+                .filter(s -> s.employeeId().equals(employeeId))
+                .forEach(s -> shifts.deleteById(s.id()));
         return updated;
     }
 

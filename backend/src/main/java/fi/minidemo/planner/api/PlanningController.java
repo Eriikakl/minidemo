@@ -49,7 +49,7 @@ public class PlanningController {
         return updated;
     }
 
-    /** Merkitsee työntekijän poissaolevaksi ja liputtaa hänen julkaistut vuoronsa. */
+    /** Merkitsee työntekijän poissaolevaksi ja poistaa hänen suunnitteluvuoronsa. */
     @PostMapping("/employees/{id}/absence")
     public Employee absence(@PathVariable String id) { return planning.markAbsence(id); }
 

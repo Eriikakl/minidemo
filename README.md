@@ -1,6 +1,6 @@
-# Siivousyrityksen työvuorosuunnittelu
+# Demo yrityksen työvuorosuunnitteluun
 
-Tämä demo näyttää, miten siivousyrityksen esihenkilö voi koota työvuorosuunnitelman työntekijöiden saatavuuksista, osaamisesta ja toiveista. Sovellus muodostaa ehdotuksen, kertoo näkyvästi jos kaikkia vuoroja ei saada täytettyä ja antaa esihenkilön tarkistaa suunnitelman ennen julkaisua.
+Demo näyttää, miten siivousyrityksen esihenkilö voi koota työvuorosuunnitelman työntekijöiden saatavuuksista, osaamisesta ja toiveista. Sovellus muodostaa ehdotuksen, kertoo näkyvästi jos kaikkia vuoroja ei saada täytettyä ja antaa esihenkilön tarkistaa suunnitelman ennen julkaisua.
 
 ## Ongelma, jota ratkaistaan
 
@@ -11,7 +11,7 @@ Työvuorojen suunnittelu vaatii usean asian yhteensovittamista:
 
 Lisäksi pitää huomata:
 - poissaolot, 
-- päällekkäisyydet ja 
+- päällekkäisyydet,
 - työaikarajat. 
 
 Kun tiedot ovat erillään, suunnitelman kokoaminen ja puutteiden huomaaminen vievät esihenkilöltä aikaa.
@@ -27,6 +27,8 @@ Demo kokoaa nämä lähtötiedot yhteen ja ehdottaa niihin perustuvia vuoroja. S
 5. Kokeile poikkeustilannetta vaihtamalla vuoroon työntekijä, jonka osaaminen ei vastaa kohdetta, tai muokkaamalla aikaa saatavuuden ulkopuolelle. Sovellus estää virheellisen muutoksen tallentamisen ja näyttää syyn.
 6. Tarkista puutteet ja vuorot ennen **Hyväksy suunnitelma** -toimintoa ja julkaise sitten vuorot.
 7. Vaihda työntekijänäkymään, valitse henkilö ja tarkista hänelle julkaistut vuorot.
+
+Jos työntekijällä ei ole vahvistettuja saatavuustietoja, esihenkilö voi merkitä hänet poissaolevaksi. Tämä poistaa työntekijän kaikki suunnitelman vuorot, estää hänen käyttöönsä optimoinnissa ja estää hänen sijoittamisen uusiin vuoroihin manuaalisesti.
 
 Optimointi raportoi jokaisen täyttämättä jääneen työntekijäpaikan omana ilmoituksenaan. Esimerkkidatassa Elinan saatavuutta ei ole vahvistettu: se näkyy varoituksena, eikä häntä käytetä automaattisesti ehdotuksessa.
 
@@ -44,13 +46,15 @@ Kohteiden tarpeet vaihtelevat yhdestä kolmeen työntekijään. Sairaalatornin e
 
 Backend on Java 21:llä ja Spring Bootilla toteutettu REST-palvelu. Frontend käyttää Reactia, TypeScriptiä ja Viteä. Tietokannan sijaan tiedot pidetään muistissa, jotta demo on helppo käynnistää ilman erillistä tietokantapalvelua.
 
-Vuoroehdotus muodostetaan yksinkertaisella kohde kerrallaan etenevällä greedy-algoritmilla. Se tarkistaa työntekijän osaamisen, vahvistetun saatavuuden, esteet, päällekkäisyydet ja viikoittaisen tuntirajan. Työpäivä-, vuoro- ja kohdekokemustoiveet vaikuttavat valintaan, mutta vapaapäivätoive ei estä sijoittamista. Menetelmä on tarkoitettu demon havainnollistamiseen eikä takaa koko viikon parasta mahdollista vuorolistaa.
+Vuoroehdotus muodostetaan yksinkertaisella kohde kerrallaan etenevällä greedy-algoritmilla. Se tarkistaa työntekijän osaamisen, vahvistetun saatavuuden, esteet, päällekkäisyydet sekä viikko- ja päiväkohtaisen tuntirajan. Työpäivä- ja vuorotoiveet sekä kohdeosaaminen vaikuttavat valintaan, mutta vapaapäivätoive ei estä sijoittamista. Menetelmä on tarkoitettu demon havainnollistamiseen eikä takaa koko viikon parasta mahdollista vuorolistaa.
 
-Manuaalista vuoroa lisättäessä tai muokattaessa backend tarkistaa työntekijän, osaamisen, esteen, saatavuuden, päällekkäisyyden ja päivittäisen tuntirajan. Validointivirhe palautetaan käyttöliittymään, joka näyttää sen käyttäjälle.
+Manuaalista vuoroa lisättäessä tai muokattaessa backend tarkistaa työntekijän, osaamisen, esteen, saatavuuden, päällekkäisyyden ja yksittäisen vuoron sekä saman päivän vuorojen yhteenlasketun tuntirajan. Jos muutettava vuoro menee päällekkäin toisen vuoron kanssa, päällekkäisyys ilmoitetaan erillisenä virheenä eikä samaa tilannetta tulkita pelkästään tuntirajan ylittymiseksi. Validointivirhe palautetaan käyttöliittymään, joka näyttää sen käyttäjälle.
+
+Vuoron kellonaikoja muokattaessa molemmat kentät tallennetaan yhdessä validointioperaatiossa. Näin välivaiheen virheelliset kellonajat eivät välity backendille yksittäisinä muutoksina. Työntekijän voi vaihtaa vuorolla erillisellä työntekijävalinnalla.
 
 ### Testaus
 
-Backendissä on yksikkötestejä optimoinnille ja vuorojen säännöille sekä Spring MockMvc -integraatiotestejä REST-rajapinnalle. Testeissä tarkistetaan esimerkiksi esteen ja osaamisen vaikutus, vapaapäivätoiveen pehmeä luonne, usean kohteen täyttämättömät henkilöstöpaikat sekä keskeisiä API-toimintoja.
+Backendissä on yksikkötestejä optimoinnille ja vuorojen säännöille sekä Spring MockMvc -integraatiotestejä REST-rajapinnalle. Testeissä tarkistetaan esimerkiksi esteen, osaamisen ja poissaolon vaikutus, pehmeät vuorotoiveet, jaetut pitkät tarveajat, usean kohteen täyttämättömät henkilöstöpaikat sekä keskeisiä API-toimintoja. Nykyinen testikokonaisuus sisältää 14 backend-testiä.
 
 ```bash
 cd backend
@@ -75,10 +79,10 @@ npm run lint
 ## Keskeneräiset asiat ja rajaukset
 
 - **Optimointi on suuntaa-antava.** Algoritmi käsittelee kohteet yksi kerrallaan; se ei ratkaise koko viikon yhdistelmää globaalisti eikä takaa tuntien tasaista jakautumista.
-- **Kaikkia työaikasääntöjä ei tarkisteta.** Optimointi ei tarkista päivittäistä tuntirajaa eikä vuorojen välistä lepoaikaa. Manuaalisen vuoron tarkistus ei puolestaan valvo viikkotuntirajaa. Lakia tai työehtosopimusta ei validoida.
+- **Kaikkia työaikasääntöjä ei tarkisteta.** Optimointi tarkistaa viikko- ja päiväkohtaisen tuntirajan, mutta ei vuorojen välistä lepoaikaa. Lakia tai työehtosopimusta ei validoida.
 - **Puuttuva henkilöstö ei automaattisesti estä julkaisua.** Hyväksyntä validoi vuorot, ei kohteiden henkilöstötarpeiden täyttymistä.
 - **Työvuoron lisääminen ei onnistu käyttöliittymästä.** Backendissä on lisäysrajapinta, mutta käyttöliittymässä ei ole lomaketta tai painiketta.
-- **Julkaistun vuoron muutoksesta ei kysytä erillistä vahvistusta.** Poissaolon jälkeinen uudelleenjärjestely on vain merkintä, ei automaattinen korvaavan työntekijän ehdotus.
+- **Poissaolomerkinnän seurauksena työntekijän vuorot poistetaan.** Painike näkyy esihenkilönäkymässä vain työntekijälle, jolla ei ole vahvistettua saatavuutta. Painamisen jälkeen kortissa näytetään tila “Merkitty poissaolevaksi”. Optimointi ei käytä poissaolevaa työntekijää, manuaalinen vuoron validointi estää hänen vuoronsa ja hänen kaikki vuoronsa poistetaan suunnitelmasta. Korvaavaa työntekijää ei ehdoteta automaattisesti.
 - **Sovelluksessa ei ole kirjautumista tai käyttöoikeuksia.** Esihenkilö- ja työntekijänäkymät ovat demonäkymiä, ja työntekijänäkymässä voi valita minkä tahansa demotyöntekijän.
 - **Tiedot eivät säily backendin uudelleenkäynnistyksen yli.** Pysyvää tallennusta tai tietokantaa ei ole.
 
@@ -117,7 +121,7 @@ Kaikki backendin reitit alkavat `/api`-etuliitteellä. Rajapinta ei vaadi kirjau
 | `POST /api/optimize` | Muodosta ehdotus; aiemmat vuorot korvataan. |
 | `PUT /api/shifts/{id}`, `DELETE /api/shifts/{id}` | Muuta tai poista vuoro. |
 | `POST /api/approve`, `POST /api/publish` | Hyväksy ja julkaise suunnitelma. |
-| `POST /api/employees/{id}/absence` | Merkitse työntekijän poissaolo. |
+| `POST /api/employees/{id}/absence` | Merkitse työntekijän poissaolo ja poista hänen vuorot. |
 | `GET /api/plan` | Hae viimeisin optimointitulos; ensimmäisellä pyynnöllä optimointi ajetaan. |
 | `POST /api/shifts` | Lisää vuoro API:n kautta; käyttöliittymässä ei ole tähän toimintoa. |
 
@@ -137,6 +141,8 @@ Päivämäärän muoto on `YYYY-MM-DD` ja kellonajan `HH:mm:ss`. Esimerkiksi saa
 Kun vuoron validointi, hyväksyntä tai julkaisu epäonnistuu, API palauttaa yleensä HTTP `400` -vastauksen, jonka `issues`-listassa on virhekoodi ja luettava kuvaus. Optimoinnin täyttämättömät paikat puolestaan palautuvat optimoinnin tuloksen osana, eivät HTTP-virheenä.
 
 Backendissä ei ole omaa keskitettyä poikkeuskäsittelijää tai pyyntöjen kenttien erillistä validointikerrosta. Spring palauttaa esimerkiksi virheellisen JSONin yleensä HTTP `400` -vastauksena. Kaikkia tuntemattomia tunnisteita ei käsitellä `404`-vastauksina, eikä vuoron validointi erikseen tarkista tuntematonta kohdetta.
+
+Omaa poikkeuskäsittelijää ei ole toteutettu, koska kyseessä on MVP/pikademo. Keskeiset käyttäjän korjattavissa olevat virhetilat on käsitelty suoraan vuorojen validoinnilla ja `issues`-vastauksilla, joten erillistä keskitettyä käsittelijää ei tarvittu. Tuntemattomat tunnisteet ja odottamattomat poikkeukset on jätetty Spring Bootin oletuskäsittelyyn, jotta toteutus pysyy yksinkertaisena. Demo keskittyy suunnittelutyönkulkuun, ei tuotantotason virhekoodien, lokituksen, tietoturvan tai kaikkien poikkeustilojen kattavaan käsittelyyn.
 
 ## Teknologiat ja rakenne
 

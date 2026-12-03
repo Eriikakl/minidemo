@@ -257,6 +257,8 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
   const missing = employees.filter(e => !e.availabilityConfirmed)
   const [inputSection, setInputSection] = useState<'availability' | 'sites'>('availability')
   const [validationModal, setValidationModal] = useState<string[] | null>(null)
+  const [timeDrafts, setTimeDrafts] = useState<Record<string, { startTime: string; endTime: string }>>({})
+  const [markedAbsentIds, setMarkedAbsentIds] = useState<Set<string>>(new Set())
 
   /** Tallentaa yhden kohteen muokatun kentän ja päivittää listan palvelimelta. */
   const updateSite = async (site: Site, field: keyof Site, value: string | number) => {
@@ -266,13 +268,13 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
       await reload(); setNotice('Siivouskohteen tiedot tallennettiin.')
     } catch (e) { setError((e as Error).message) }
   }
-  /** Muokkaa työntekijää tai kellonaikaa; backend hylkää säännöt rikkovat muutokset. */
-  const editShift = async (shift: Shift, field: 'employeeId' | 'startTime' | 'endTime', value: string) => {
+  /** Vaihtaa vuoron työntekijää; backend hylkää säännöt rikkovat muutokset. */
+  const editShift = async (shift: Shift, value: string) => {
     setError('')
     try {
-      await api.updateShift(shift.id, { employeeId: field === 'employeeId' ? value : shift.employeeId, siteId: shift.siteId, date: shift.date,
-        startTime: field === 'startTime' ? value : shift.startTime, endTime: field === 'endTime' ? value : shift.endTime, notes: shift.notes })
-      await reload(); setNotice(field === 'employeeId' ? 'Työntekijä vaihdettiin.' : 'Työvuoron aika päivitettiin.')
+      await api.updateShift(shift.id, { employeeId: value, siteId: shift.siteId, date: shift.date,
+        startTime: shift.startTime, endTime: shift.endTime, notes: shift.notes })
+      await reload(); setNotice('Työntekijä vaihdettiin.')
     } catch (e) {
       const message = (e as Error).message
       setValidationModal([message])
@@ -282,6 +284,33 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
   /** Poistaa vuoron ja hakee palvelimella olevan suunnitelman uudelleen. */
   const deleteShift = async (id: string) => {
     await api.deleteShift(id); await reload(); setNotice('Työvuoro poistettiin.')
+  }
+  /** Päivittää molemmat kellonajat yhdellä validointioperaatiolla välivaiheiden välttämiseksi. */
+  const saveShiftTime = async (shift: Shift) => {
+    const draft = timeDrafts[shift.id]
+    if (!draft) return
+    setError('')
+    try {
+      await api.updateShift(shift.id, {
+        employeeId: shift.employeeId,
+        siteId: shift.siteId,
+        date: shift.date,
+        startTime: `${draft.startTime}:00`,
+        endTime: `${draft.endTime}:00`,
+        notes: shift.notes,
+      })
+      setTimeDrafts(current => {
+        const next = { ...current }
+        delete next[shift.id]
+        return next
+      })
+      await reload()
+      setNotice('Työvuoron aika päivitettiin.')
+    } catch (e) {
+      const message = (e as Error).message
+      setValidationModal([message])
+      setError(message)
+    }
   }
   /** Hyväksyy suunnitelman vasta backendin validoinnin jälkeen. */
   const approve = async () => {
@@ -347,7 +376,21 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
                 {e.availabilityConfirmed ? <CheckCircle2 className="text-emerald-600" size={20}/> : <AlertTriangle className="text-amber-600" size={20}/>}
               </div>
               <p className={`mt-3 text-sm ${e.availabilityConfirmed?'text-emerald-700':'text-amber-700'}`}>{e.availabilityConfirmed?'Saatavuus vahvistettu':'Saatavuustiedot puuttuvat'}</p>
-              {!e.availabilityConfirmed && <button onClick={async()=>{await api.markAbsence(e.id);await reload();setNotice(`${e.firstName} merkitty poissaolevaksi.`)}} className="mt-3 text-sm font-semibold text-cyan-800">Merkitse poissaolevaksi</button>}
+              {!e.availabilityConfirmed && (
+                markedAbsentIds.has(e.id)
+                  ? <p className="mt-3 text-sm font-semibold text-slate-500">Merkitty poissaolevaksi</p>
+                  : <button
+                      onClick={async()=>{
+                        await api.markAbsence(e.id)
+                        setMarkedAbsentIds(current => new Set(current).add(e.id))
+                        await reload()
+                        setNotice(`${e.firstName} merkitty poissaolevaksi. Hänen vuoronsa poistettiin.`)
+                      }}
+                      className="mt-3 text-sm font-semibold text-cyan-800"
+                    >
+                      Merkitse poissaolevaksi
+                    </button>
+              )}
             </article>)}
           </div>
           {missing.length > 0 && <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><strong>{missing.length} työntekijällä</strong> puuttuu vahvistettu saatavuus. Sovellus käyttää optimoinnissa vain vahvistettuja saatavuuksia.</div>}
@@ -392,13 +435,23 @@ function ManagerView({ employees, sites, shifts, plan, setNotice, setError, relo
                   : dayPreference?.kind === 'DAY' ? 'Työntekijä on toivonut työpäivää tähän päivään' : '',
                 shiftPreference?.value ? `Toivottu vuoro: ${shiftPreference.value}` : '',
               ].filter(Boolean).join(' · ')
+              const timeDraft = timeDrafts[s.id] || {
+                startTime: s.startTime.slice(0,5),
+                endTime: s.endTime.slice(0,5),
+              }
               return <tr key={s.id} className="border-b last:border-0">
                 <td className="p-3">
-                  <select value={s.employeeId} onChange={e=>editShift(s,'employeeId',e.target.value)} className="input min-w-36"><option value="">Valitse</option>{employees.map(x=><option key={x.id} value={x.id}>{x.firstName} {x.lastName}</option>)}</select>
+                  <select value={s.employeeId} onChange={e=>editShift(s,e.target.value)} className="input min-w-36"><option value="">Valitse</option>{employees.map(x=><option key={x.id} value={x.id}>{x.firstName} {x.lastName}</option>)}</select>
                   {preferenceText && <p className={`mt-2 max-w-48 text-xs ${dayPreference?.kind === 'DAY_OFF' ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{preferenceText}</p>}
                 </td>
                 <td>{site?.name}</td><td>{s.date}</td>
-                <td className="flex gap-1 py-3"><input type="time" value={s.startTime.slice(0,5)} onChange={e=>editShift(s,'startTime',e.target.value)} className="input w-24"/><input type="time" value={s.endTime.slice(0,5)} onChange={e=>editShift(s,'endTime',e.target.value)} className="input w-24"/></td>
+                <td className="py-3">
+                  <div className="flex gap-1">
+                    <input type="time" value={timeDraft.startTime} onChange={e=>setTimeDrafts(current=>({...current,[s.id]:{startTime:e.target.value,endTime:timeDraft.endTime}}))} className="input w-24"/>
+                    <input type="time" value={timeDraft.endTime} onChange={e=>setTimeDrafts(current=>({...current,[s.id]:{startTime:timeDraft.startTime,endTime:e.target.value}}))} className="input w-24"/>
+                    {timeDrafts[s.id] && <button onClick={()=>saveShiftTime(s)} className="rounded-md border border-cyan-700 px-2 text-xs font-semibold text-cyan-800">Tallenna</button>}
+                  </div>
+                </td>
                 <td>{shiftHours(s)}</td>
                 <td><button onClick={()=>deleteShift(s.id)} aria-label="Poista työvuoro" className="rounded p-2 text-red-600 hover:bg-red-50"><Trash2 size={17}/></button></td>
               </tr>
